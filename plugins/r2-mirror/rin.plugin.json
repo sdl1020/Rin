@@ -1,0 +1,31 @@
+{
+  "manifestVersion": 2,
+  "id": "r2-mirror",
+  "kind": "plugin",
+  "name": "Static Page Cache",
+  "description": "Pre-render public pages to Cloudflare R2 for static-site speed and cache header settings",
+  "i18n": {
+    "zh-CN": {
+      "name": "静态页面加速",
+      "description": "将公开页面预渲染到 Cloudflare R2 实现静态页面加速与缓存策略设置"
+    },
+    "zh-TW": {
+      "name": "靜態頁面加速",
+      "description": "將公開頁面預渲染到 Cloudflare R2 實現靜態頁面加速與快取策略設定"
+    },
+    "ja": {
+      "name": "静的ページキャッシュ",
+      "description": "公開ページを Cloudflare R2 に事前生成して高速配信とキャッシュヘッダー設定を行う"
+    }
+  },
+  "version": "1.2.4-dev",
+  "author": "Rin",
+  "defaultEnabled": true,
+  "affectsPublicSite": false,
+  "server": "./src/server.ts",
+  "admin": "./src/admin.ts",
+  "serverCapabilities": {
+    "routes": ["/v1/admin/mirror", "/v1/mirror"],
+    "events": ["admin:settings-sections"]
+  }
+}

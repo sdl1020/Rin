@@ -1,0 +1,31 @@
+name: Label Released Issues
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  label:
+    name: Silently label issues included in stable release tag
+    if: github.repository == 'openRin/Rin'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Silently Label Released Issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: bun scripts/lib/released-issues.ts

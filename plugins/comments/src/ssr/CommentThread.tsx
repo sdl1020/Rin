@@ -1,0 +1,143 @@
+/** @jsxImportSource @openrin/jsx */
+import type { CommentDTO } from "@openrin/blog-core/contracts";
+import type { TranslateFn } from "@openrin/i18n/async";
+import { Avatar } from "@openrin/theme-sdk";
+import { Badge, Column, Icon, Row, Text } from "@openrin/ui/ssr";
+import { Reply } from "lucide";
+import { formatDateTimeInTz } from "../lib/format-time.ts";
+
+interface Props {
+  comment: CommentDTO;
+  byId: ReadonlyMap<number, CommentDTO>;
+  childrenByParent: ReadonlyMap<number, CommentDTO[]>;
+  depth: number;
+  timezone?: string;
+  t: TranslateFn;
+  visitedIds: ReadonlySet<number>;
+}
+
+export function CommentThread({
+  comment,
+  byId,
+  childrenByParent,
+  depth,
+  timezone = "UTC",
+  t,
+  visitedIds,
+}: Props) {
+  const nextVisited = new Set(visitedIds).add(comment.id);
+  const children = depth < 6 ? (childrenByParent.get(comment.id) ?? []) : [];
+  const replies = children.filter((child) => !nextVisited.has(child.id));
+  const parentComment = comment.parentId !== null ? byId.get(comment.parentId) : undefined;
+  const website = comment.authorWebsite;
+  const isReply = depth >= 1;
+  const replyListClass = isReply
+    ? "rin-comment-replies rin-comment-replies-flat"
+    : "rin-comment-replies";
+  const itemClass = isReply ? "rin-comment-item rin-comment-reply-item" : "rin-comment-item";
+
+  const authorName = (
+    <Text size="xs" weight="medium" truncate>
+      {comment.authorName}
+    </Text>
+  );
+  const content = (
+    <Column gap={2} data-rin-comment-content="">
+      <Row gap={2} align="center" justify="between" wrap>
+        <Row gap={2} align="center">
+          <Avatar
+            src={comment.authorAvatar ?? undefined}
+            name={comment.authorName}
+            size="sm"
+            data-rin-comment-avatar=""
+          />
+          <Row gap={2} align="center" wrap>
+            {website && /^https?:\/\//i.test(website) ? (
+              <a
+                href={website}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="rin-comment-author-link"
+              >
+                {authorName}
+              </a>
+            ) : (
+              authorName
+            )}
+            {comment.isRegisteredUser && <Badge tone="accent">{t("comments.authorBadge")}</Badge>}
+            {depth >= 2 && parentComment && (
+              <a
+                href={`#comment-${parentComment.id}`}
+                class="rin-comment-parent-link"
+                data-rin-island-trigger="Comments"
+              >
+                {t("comments.repliedTo", { name: parentComment.authorName })}
+              </a>
+            )}
+          </Row>
+        </Row>
+
+        <Row gap={3} align="center">
+          <time class="rin-text" data-tone="muted" data-size="xs" datetime={comment.createdAt}>
+            {formatDateTimeInTz(comment.createdAt, timezone)}
+          </time>
+          <button
+            type="button"
+            data-rin-comment-reply-btn=""
+            class="rin-comment-reply-btn"
+            data-rin-comment-reply-id={comment.id}
+            data-rin-comment-reply-name={comment.authorName}
+            data-rin-island-trigger="Comments"
+          >
+            <Icon icon={Reply} size={12} class="rin-comment-reply-icon" />
+            <span>{t("comments.reply")}</span>
+          </button>
+        </Row>
+      </Row>
+
+      <p class="rin-comment-body" data-rin-comment-body="">
+        {comment.content}
+      </p>
+    </Column>
+  );
+
+  const replyList =
+    replies.length > 0 ? (
+      <ol data-rin-comment-replies="" class={replyListClass}>
+        {replies.map((reply) => (
+          <CommentThread
+            key={reply.id}
+            comment={reply}
+            byId={byId}
+            childrenByParent={childrenByParent}
+            depth={depth + 1}
+            timezone={timezone}
+            t={t}
+            visitedIds={nextVisited}
+          />
+        ))}
+      </ol>
+    ) : null;
+
+  return (
+    <li
+      id={`comment-${comment.id}`}
+      data-rin-comment-item=""
+      data-rin-comment-time={comment.createdAt}
+      data-rin-comment-id={comment.id}
+      class={itemClass}
+    >
+      {isReply ? (
+        <>
+          <article class="rin-comment-reply">{content}</article>
+          {replyList}
+        </>
+      ) : (
+        <article class="rin-comment-card">
+          {content}
+          {replyList}
+        </article>
+      )}
+    </li>
+  );
+}

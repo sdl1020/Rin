@@ -1,0 +1,157 @@
+import type { R2CacheConfig } from "@openrin/contracts";
+import type { RinEnv } from "@openrin/server";
+import type { PageInputDepsEntry } from "@openrin/server/input-provenance";
+
+export const MANIFEST_KEY = "_rin_mirror_manifest.json";
+export const SUMMARY_KEY = "_rin_mirror_summary.json";
+export const MIRROR_DIRTY_KEY = "_rin_mirror_dirty.json";
+export const DEPLOY_NONCE_KEY = "_rin_mirror_deploy_nonce.json";
+export const ASSETS_HASH_KEY = "_rin_mirror_assets_hash.json";
+export const DEPLOY_NONCE_HEADER = "X-Rin-Deploy-Nonce";
+export const JOB_PLAN_PREFIX = "_rin_mirror_job_";
+export const MIRROR_BATCH_SIZE = 6;
+export const CONCURRENCY = 4;
+export const MIRROR_DEBOUNCE_FULL_SECONDS = 20;
+export const MIRROR_DEBOUNCE_TAIL_SECONDS = 20;
+export const MIRROR_DEBOUNCE_PLUGIN_SECONDS = 15;
+export const MIRROR_DEBOUNCE_DEPS_SECONDS = 5;
+export const PUBLISHED_SQL =
+  "status = 'published' AND (published_at IS NULL OR published_at <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))";
+
+export function resolveMirrorBatchSize(env?: RinEnv): number {
+  const raw = (env as Record<string, unknown> | undefined)?.RIN_MIRROR_BATCH_SIZE;
+  if (raw === undefined || raw === null || raw === "") return MIRROR_BATCH_SIZE;
+  const parsed = Number.parseInt(String(raw), 10);
+  if (!Number.isFinite(parsed)) return MIRROR_BATCH_SIZE;
+  return Math.max(2, Math.min(32, parsed));
+}
+
+export function mirrorJobPlanKey(jobId: string): string {
+  return `${JOB_PLAN_PREFIX}${jobId}.json`;
+}
+
+export function mirrorJobFinalizeLockKey(jobId: string): string {
+  return `${JOB_PLAN_PREFIX}${jobId}_finalize.lock`;
+}
+
+export function mirrorJobChunkPrefix(jobId: string): string {
+  return `${JOB_PLAN_PREFIX}${jobId}/chunk-`;
+}
+
+export function mirrorJobChunkKey(jobId: string, chunkIndex: number): string {
+  return `${mirrorJobChunkPrefix(jobId)}${String(chunkIndex).padStart(4, "0")}.json`;
+}
+
+export interface MirrorSyncResult {
+  [key: string]: unknown;
+  ok: true;
+  scope: string;
+  written: number;
+  unchanged?: number;
+  failed?: number;
+  deleted: number;
+  purged: number;
+  durationMs: number;
+  skipped?: boolean;
+}
+
+export interface MirrorMutationHint {
+  scope:
+    | "none"
+    | "entry"
+    | "comment"
+    | "moments"
+    | "friends"
+    | "plugin"
+    | "embed"
+    | "full"
+    | "deps";
+  tier?: "hot" | "tail" | "full";
+  entryId?: number;
+  entryIds?: number[];
+  pluginId?: string;
+  embedType?: string;
+  embedKey?: string;
+  paths?: string[];
+  structuralTables?: string[];
+}
+
+export interface MirrorManifest {
+  epoch: number;
+  keys: string[];
+  entryKeys: Record<string, string[]>;
+  entryTags?: Record<string, string[]>;
+  pluginKeys?: Record<string, string[]>;
+  hashes?: Record<string, string>;
+}
+
+export interface MirrorSummary {
+  epoch: number;
+  pageCount: number;
+  updatedAt: string;
+}
+
+export interface MirrorDirtyMarker {
+  dirty: true;
+  updatedAt: string;
+  reason?: string;
+}
+
+export interface PublishedEntryRow {
+  id: number;
+  slug: string;
+  type: "post" | "page";
+  listed: number;
+  published_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface MirrorJobPlan {
+  jobId: string;
+  scope: string;
+  startedAt: string;
+  epoch: number;
+  pathsToWrite: string[];
+  keysToDelete: string[];
+  writtenKeys: string[];
+  baseKeys: string[];
+  prevKeys?: string[];
+  entryKeys: Record<string, string[]>;
+  entryTags?: Record<string, string[]>;
+  pluginKeys?: Record<string, string[]>;
+  prevHashes?: Record<string, string>;
+  r2Cache?: R2CacheConfig;
+  totalChunks?: number;
+  totalPaths?: number;
+  initialWrittenCount?: number;
+  taskJobId?: string;
+  taskGeneration?: number;
+}
+
+export interface MirrorChunkReceipt {
+  chunkIndex: number;
+  writtenKeys: string[];
+  unchangedKeys?: string[];
+  failedKeys?: string[];
+  hashes?: Record<string, string>;
+  depEntries?: PageInputDepsEntry[];
+  processed: number;
+}
+
+export interface MirrorRenderBatchPayload {
+  jobId: string;
+  origin: string;
+  chunkIndex?: number;
+  totalChunks?: number;
+  paths?: string[];
+  prevHashes?: Record<string, string>;
+  totalPaths?: number;
+  initialOffset?: number;
+  startedAt?: string;
+  r2Cache?: R2CacheConfig;
+  offset?: number;
+  d1Bookmark?: string;
+  trackProgress?: boolean;
+  taskJobId?: string;
+  taskGeneration?: number;
+}

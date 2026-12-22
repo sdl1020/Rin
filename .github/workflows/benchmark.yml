@@ -1,0 +1,164 @@
+name: Benchmark
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: benchmark-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  pull-requests: write
+
+jobs:
+  benchmark:
+    name: Bundle Sizes & Runtime Benchmarks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Checkout openRin/sdk (main)
+        if: github.ref == 'refs/heads/main' || github.base_ref == 'main'
+        uses: actions/checkout@v7
+        with:
+          repository: openRin/sdk
+          ref: main
+          path: .rin/sdk-src
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Link source-built openRin/sdk@main
+        if: github.ref == 'refs/heads/main' || github.base_ref == 'main'
+        run: bun run scripts/link-local-sdk.ts .rin/sdk-src
+
+      - name: Install dependencies (frozen lockfile)
+        if: github.ref != 'refs/heads/main' && github.base_ref != 'main'
+        run: bun install --frozen-lockfile
+
+      - run: bun run plugins:sync
+
+      - run: bun run build
+
+      - name: Run benchmarks
+        run: |
+          bun run bench --format=json --out=.rin/bench-report.json --summary=.rin/bench-summary.md
+          cat .rin/bench-summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fetch benchmark history (bench-data)
+        run: |
+          if git fetch --depth=1 origin bench-data 2>/dev/null; then
+            git show FETCH_HEAD:history.json > .rin/bench-history.json
+            echo "Loaded existing history from bench-data."
+          else
+            echo "No bench-data branch yet; starting fresh history."
+          fi
+
+      - name: Generate PR comparison report
+        if: github.event_name == 'pull_request'
+        run: |
+          bun run bench \
+            --only=none \
+            --input=.rin/bench-report.json \
+            --history=.rin/bench-history.json \
+            --sha="${{ github.event.pull_request.head.sha }}" \
+            --pr-comment=.rin/pr-comment.md \
+            --dashboard-url="https://openrin.github.io/Rin/"
+          cat .rin/pr-comment.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post or update PR benchmark comment
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("node:fs");
+            const body = fs.readFileSync(".rin/pr-comment.md", "utf8");
+            const marker = "<!-- rin-benchmark-report -->";
+            const issue_number = context.payload.pull_request.number;
+            const { owner, repo } = context.repo;
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+              per_page: 100,
+            });
+            const existing = comments.find(
+              (c) => c.user?.type === "Bot" && c.body?.includes(marker),
+            );
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+            }
+
+      - name: Update history and build static dashboard (main)
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          COMMIT_MSG="$(git log -1 --pretty=%s)"
+          bun run bench \
+            --only=none \
+            --input=.rin/bench-report.json \
+            --history=.rin/bench-history.json \
+            --update-history \
+            --sha="${{ github.sha }}" \
+            --message="$COMMIT_MSG" \
+            --ref=main \
+            --build-site=.rin/bench-site
+
+      - name: Persist history.json to bench-data branch
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: |
+          DATA_DIR="$(mktemp -d)"
+          cp .rin/bench-history.json "$DATA_DIR/history.json"
+          cd "$DATA_DIR"
+          git init -b bench-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add history.json
+          git commit -m "chore(bench): record snapshot ${{ github.sha }}"
+          if git ls-remote --exit-code --heads "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" bench-data >/dev/null 2>&1; then
+            git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+            git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' '${{ github.token }}' | base64 -w 0)" \
+              push --force origin bench-data
+          else
+            git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+            git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' '${{ github.token }}' | base64 -w 0)" \
+              push -u origin bench-data
+          fi
+
+      - name: Upload Pages artifact
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .rin/bench-site
+
+  deploy-pages:
+    name: Deploy Benchmark Dashboard to GitHub Pages
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    needs: benchmark
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

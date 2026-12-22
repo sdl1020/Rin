@@ -1,52 +1,26 @@
-# Rin 文档
+# Rin Documentation / Rin 文档
 
-本文档站点使用 [Rspress](https://rspress.dev/) 构建。
-
-## 开发
-
-```bash
-# 安装依赖
-bun install
-
-# 启动开发服务器
-bun dev
-
-# 构建
-bun build
-
-# 预览构建结果
-bun preview
-```
-
-## 目录结构
-
-```
-docs/
-├── docs/                 # 文档内容
-│   ├── zh/              # 中文文档
-│   │   ├── guide/       # 指南
-│   │   │   ├── index.md # 简介
-│   │   │   ├── deploy.mdx # 部署指南
-│   │   │   ├── rss.md   # RSS 配置
-│   │   │   ├── changelog.md # 更新日志
-│   │   │   └── contribution.md # 贡献指南
-│   │   ├── _meta.json   # 中文导航配置
-│   │   └── env.md       # 环境变量
-│   ├── en/              # 英文文档
-│   │   └── ...          # 同上
-│   ├── index.md         # 首页
-│   └── public/          # 静态资源
-├── package.json         # 依赖配置
-├── rspress.config.ts    # Rspress 配置
-└── tsconfig.json        # TypeScript 配置
-```
-
-## 文档同步
-
-本文档与主仓库中的文档保持同步：
-- `docs/docs/zh/guide/deploy.mdx` ↔ `DEPLOY.md`
-- `docs/docs/zh/env.md` ↔ `ENV.md`
-- `docs/docs/zh/guide/rss.md` ↔ `RSS.md`
-- `docs/docs/zh/guide/contribution.md` ↔ `CONTRIBUTING_zh_CN.md`
-
-修改时请同时更新两个位置的文档以确保一致性。
+- [简体中文文档](./zh_CN/index.md)
+  - [快速开始](./zh_CN/guide/quick-start.md)
+  - [部署指南](./zh_CN/guide/deploy.md)
+  - [社区插件与主题（`RIN_PLUGINS`）](./zh_CN/guide/plugins.md)
+  - [插件开发系列](./zh_CN/plugins/overview.md)
+    - [插件架构与清单（`rin.plugin.json`）](./zh_CN/plugins/overview.md)
+    - [主题开发指南](./zh_CN/plugins/theme-development.md)
+    - [功能模块与服务端开发](./zh_CN/plugins/module-development.md)
+    - [管理后台扩展（`adminEntry`）](./zh_CN/plugins/admin-extensions.md)
+    - [本地调试、测试与发布](./zh_CN/plugins/testing-and-publishing.md)
+  - [API 令牌与 MCP 服务](./zh_CN/guide/api-and-mcp.md)
+  - [架构说明](./zh_CN/architecture.md)
+- [English Documentation](./en_US/index.md)
+  - [Quick Start](./en_US/guide/quick-start.md)
+  - [Deploy Guide](./en_US/guide/deploy.md)
+  - [Community Plugins & Themes (`RIN_PLUGINS`)](./en_US/guide/plugins.md)
+  - [Plugin Development Series](./en_US/plugins/overview.md)
+    - [Plugin Architecture & Manifest (`rin.plugin.json`)](./en_US/plugins/overview.md)
+    - [Theme Development Guide](./en_US/plugins/theme-development.md)
+    - [Feature Modules & Server Hooks](./en_US/plugins/module-development.md)
+    - [Admin UI Extensions (`adminEntry`)](./en_US/plugins/admin-extensions.md)
+    - [Local Dev, Testing & Publishing](./en_US/plugins/testing-and-publishing.md)
+  - [API Tokens & MCP Server](./en_US/guide/api-and-mcp.md)
+  - [Architecture](./en_US/architecture.md)

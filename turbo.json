@@ -1,39 +1,53 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "pipeline": {
+  "globalEnv": [
+    "RIN_ADMIN_BASE",
+    "RIN_BUILTIN_PLUGINS",
+    "RIN_EMBED_ADMIN",
+    "RIN_FORCE_PLUGINS",
+    "RIN_PLUGINS",
+    "VITE_API_BASE"
+  ],
+  "globalPassThroughEnv": [
+    "ALLOW_PROD_DEPLOY",
+    "CLOUDFLARE_ACCOUNT_ID",
+    "CLOUDFLARE_API_TOKEN",
+    "CLOUDFLARE_ZONE_ID",
+    "CLOUDFLARE_ZONE_NAME",
+    "DB_ID",
+    "DB_NAME",
+    "DEMO_CONTENT_DIR",
+    "GITHUB_OUTPUT",
+    "GITHUB_SHA",
+    "GITHUB_TOKEN",
+    "OPENRIN_LOCAL_SDK",
+    "RIN_COMMIT_SHA",
+    "SITE_BUCKET_NAME",
+    "SITE_DOMAIN",
+    "SITE_URL",
+    "STRESS_CDP_URL",
+    "STRESS_CHROME_PATH",
+    "STRESS_PW_MODULE",
+    "WORKER_CRONS",
+    "WORKER_CUSTOM_DOMAINS",
+    "WORKER_MIRROR_DOMAINS",
+    "WORKER_NAME",
+    "WORKERS_CI"
+  ],
+  "tasks": {
     "build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**"]
     },
+    "check": {
+      "dependsOn": ["^check"]
+    },
+    "test": {
+      "dependsOn": ["^build"]
+    },
     "dev": {
       "cache": false,
       "persistent": true
-    },
-    "t": {
-      "cache": false,
-      "dependsOn": ["^g"]
-    },
-    "g": {
-        "cache": false,
-        "dependsOn": ["^db:gen"]
-    },
-    "db:gen": {
-      "cache": false
-    },
-    "db:mig": {
-      "cache": false
-    },
-    "format:check": {
-      "dependsOn": ["^format:check"]
-    },
-    "format:write": {
-      "dependsOn": ["^format:write"]
-    },
-    "cf:deploy": {
-      "cache": false
-    },
-    "check": {
-      "dependsOn": ["^check"]
     }
   }
 }

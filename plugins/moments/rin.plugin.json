@@ -1,0 +1,36 @@
+{
+  "manifestVersion": 2,
+  "id": "moments",
+  "kind": "plugin",
+  "name": "Moments",
+  "version": "1.2.4-dev",
+  "author": "Rin",
+  "description": "Lightweight short-form status stream and microblog",
+  "i18n": {
+    "zh-CN": {
+      "name": "动态随想",
+      "description": "轻量级短内容动态流与多语言随记"
+    },
+    "zh-TW": {
+      "name": "動態隨想",
+      "description": "輕量級短內容動態流與多語系隨記"
+    },
+    "ja": {
+      "name": "モーメント",
+      "description": "軽快な短文タイムラインと多言語マイクロブログ"
+    }
+  },
+  "defaultEnabled": true,
+  "affectsPublicSite": true,
+  "usesProseEnhancer": true,
+  "server": "./src/server.ts",
+  "ssr": "./src/ssr.tsx",
+  "admin": "./src/admin.ts",
+  "migrations": "./src/migrations.ts",
+  "serverCapabilities": {
+    "routes": ["/v1/moments"],
+    "publicReadRoutes": ["/v1/moments"],
+    "events": ["sitemap:urls", "media:collect-live-refs", "media:rewrite-urls"],
+    "services": ["queue", "mcp"]
+  }
+}

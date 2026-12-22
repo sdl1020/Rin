@@ -1,0 +1,156 @@
+/* Entry TOC: always-expanded flat list with monotonic L1–L6 indentation */
+.classic-mobile-toc {
+  margin-top: 1rem;
+  border-radius: 0.75rem;
+  background: var(--classic-surface-muted);
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+
+  @media (min-width: 1024px) {
+    display: none;
+  }
+
+  > summary {
+    font-weight: 500;
+    cursor: pointer;
+    color: var(--classic-text);
+  }
+
+  .rin-toc-list {
+    max-height: 60vh;
+  }
+}
+
+.classic-desktop-toc {
+  display: none;
+  width: 16rem;
+  flex-shrink: 0;
+  position: sticky;
+  top: var(--classic-sticky-top, 5rem);
+  max-height: calc(100dvh - var(--classic-sticky-top, 5rem) - 1.5rem);
+  border-radius: 1rem;
+  background: var(--classic-surface);
+  padding: 1rem 0.875rem;
+
+  @media (min-width: 1024px) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  > * {
+    flex-shrink: 0;
+  }
+
+  > .rin-toc-list {
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+}
+
+.classic-toc-heading {
+  margin: 0 0 0.5rem;
+  padding-inline: 0.5rem;
+  letter-spacing: -0.01em;
+}
+
+.rin-toc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.875rem;
+  overflow-y: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  > .rin-toc-item + .rin-toc-item {
+    margin-top: 0.125rem;
+  }
+}
+
+.rin-toc-item {
+  margin: 0;
+  padding: 0;
+}
+
+.rin-toc-link {
+  display: block;
+  min-width: 0;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.375rem;
+  line-height: 1.45;
+  text-decoration: none;
+  color: rgb(var(--classic-border-rgb) / 0.86);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+
+  &:hover {
+    color: var(--classic-text);
+    background: rgb(var(--classic-border-rgb) / 0.06);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgb(var(--classic-theme-rgb) / 0.5);
+    outline-offset: -1px;
+  }
+
+  &[data-level="1"] {
+    padding-left: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: rgb(var(--classic-border-rgb) / 0.92);
+  }
+
+  &[data-level="2"] {
+    padding-left: 1.25rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: rgb(var(--classic-border-rgb) / 0.82);
+  }
+
+  &[data-level="3"] {
+    padding-left: 2rem;
+    font-size: 0.78125rem;
+    font-weight: 400;
+    color: rgb(var(--classic-border-rgb) / 0.74);
+  }
+
+  &[data-level="4"] {
+    padding-left: 2.625rem;
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: rgb(var(--classic-border-rgb) / 0.68);
+  }
+
+  &[data-level="5"] {
+    padding-left: 3.125rem;
+    font-size: 0.71875rem;
+    font-weight: 400;
+    color: rgb(var(--classic-border-rgb) / 0.68);
+  }
+
+  &[data-level="6"] {
+    padding-left: 3.625rem;
+    font-size: 0.6875rem;
+    font-weight: 400;
+    color: rgb(var(--classic-border-rgb) / 0.68);
+  }
+
+  &[aria-current="location"] {
+    color: var(--rin-accent-text);
+    font-weight: 600;
+    background: rgb(var(--classic-theme-rgb) / 0.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rin-toc-link {
+    transition: none;
+  }
+}

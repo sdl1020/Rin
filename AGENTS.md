@@ -1,294 +1,67 @@
-# AGENTS.md - Rin Project Guidelines
-
-## Build Commands
-
-```bash
-# Development (using Rin CLI)
-bun dev                    # Start both client and server
-bun dev:client            # Client only (Vite + React)
-bun dev:server            # Server only (Wrangler dev server on port 11498)
-bun dev:cron              # Server with cron triggers enabled
-
-# Building
-bun run build             # Build all workspaces (turbo)
-bun run check             # TypeScript type check (turbo)
-
-# Database (using Rin CLI)
-bun run db:generate       # Generate Drizzle migrations
-bun run db:migrate        # Run local database migrations
-
-# Formatting
-bun run format:check      # Check formatting
-bun run format:write      # Fix formatting
-
-# Deployment (using Rin CLI)
-bun run deploy            # Deploy both frontend (Pages) and backend (Workers)
-bun run deploy:server     # Deploy backend only
- bun run deploy:client     # Deploy frontend only
-
-# Release (using Rin CLI)
-bun run release <version> # Create a new release (patch/minor/major/x.y.z)
-
-# Testing
-bun run test              # Run all tests (client + server)
-bun run test:server       # Run server tests only
- bun run test:coverage     # Run tests with coverage report
-```
-
-## Rin CLI
-
-The project uses a unified CLI tool located at `cli/bin/rin.ts`. Command implementations live under `cli/src/{commands,tasks,lib}`.
-
-### CLI Commands
-- `bun cli/bin/rin.ts dev [options]` - Start development server
-- `bun cli/bin/rin.ts deploy [options]` - Deploy to Cloudflare
-- `bun cli/bin/rin.ts db migrate` - Run database migrations
-- `bun cli/bin/rin.ts release <version>` - Create a new release
-
-## Architecture Status
-
-This repository is a product monorepo, not a framework monorepo.
-
-- `rin` should learn from `~/projects/rine` on module boundaries and type discipline.
-- `rin` should NOT blindly copy `rine`'s `contracts/core/renderer/adapters/apps` layout.
-- The current repository still centers around a concrete app: React frontend, Cloudflare Worker backend, shared API package, and local CLI tooling.
-- If a change improves directory symmetry but does not improve dependency boundaries, it is usually the wrong refactor.
-
-### Current Reality
-
-- `client/` is the web application, not a reusable package.
-- `server/` is the Worker application, not a generic framework core.
-- `packages/api/` is the only stable shared package today.
-- `packages/ui/` exists in the tree but is not yet a real workspace package; treat it as incomplete work until it has its own `package.json`, tsconfig, exports, and consumers.
-- `cli/` is an engineering tool for this repo, not a runtime dependency of the product.
-
-### Refactor Direction
-
-When restructuring, prefer this target shape over a direct clone of `rine`:
-
-```text
-rin/
-├── apps/
-│   ├── web/            # current client app
-│   └── worker/         # current server app
-├── packages/
-│   ├── api/            # shared request/response types and schemas
-│   ├── ui/             # real reusable UI primitives and markdown-related UI
-│   ├── web-core/       # app shell, providers, routing, layout composition
-│   ├── server-core/    # app assembly, middleware, route registration, env typing
-│   └── config/         # shared config keys, defaults, parsing, client-safe views
-├── tools/
-│   └── cli/            # current CLI moved only when boundaries are stable
-```
-
-This is a direction, not a mandate to rename everything immediately.
-
-## Refactor Guardrails
-
-All agents must follow these rules for architecture work:
-
-1. Do not start by renaming `client/` to `apps/web` or `server/` to `apps/worker`.
-2. Do not create empty framework-style packages just to mirror `rine`.
-3. Do not introduce a `renderer` package unless the app actually gains SSR or shared rendering orchestration.
-4. Do not split every server utility into `adapters/*` packages unless there are at least two credible implementations or an immediate runtime boundary that justifies it.
-5. Do not move code across the repo solely for aesthetics if imports, tests, and ownership get worse.
-
-### Required Refactor Order
-
-For any substantial restructure, agents should work in this order:
-
-1. Stabilize boundaries.
-   - Create real workspace packages before migrating code into them.
-   - Add missing package manifests, tsconfig files, and explicit exports.
-   - Introduce a root TypeScript base config before broad moves.
-2. Extract shared logic.
-   - Move truly shared UI into `packages/ui`.
-   - Move shared config models and parsing into a dedicated shared package.
-   - Keep app-specific composition in the app layer.
-3. Simplify application entrypoints.
-   - Split frontend bootstrap, providers, routes, and layout composition.
-   - Split backend app assembly, middleware registration, and runtime entry handling.
-4. Rename directories only after the dependency graph is cleaner.
-
-If a proposed refactor skips step 1 and jumps to step 4, it should be treated as suspect.
-
-## Layering Rules
-
-### Frontend
-
-- `client/src/App.tsx` should trend toward composition only: providers, routes, and top-level layout wiring.
-- Page initialization, session loading, config hydration, and permission gating should move into dedicated modules when touched.
-- Reusable presentational components belong in `packages/ui` only when they are app-agnostic.
-- Components that depend on `client` state containers, Wouter routing, or app-specific permissions should remain in the app layer.
-
-### Backend
-
-- `server/src/core` currently acts as app assembly, not framework core. Keep that distinction explicit.
-- Route registration, middleware wiring, error mapping, and runtime entrypoints should be separated when refactoring.
-- Business services stay close to the app until a stable abstraction clearly exists.
-- Shared contracts and config types should move out before shared behavior moves out.
-
-### Shared Packages
-
-- `packages/api` is for shared API contracts, schemas, validators, and transport-facing types.
-- Shared packages must not depend on `client/` or `server/` application modules.
-- Shared packages should expose explicit entrypoints and avoid deep relative imports from consumers.
-
-## Required Checks Before Structural Changes
-
-Before any non-trivial reorganization, agents must do all of the following:
-
-1. Read this `AGENTS.md`.
-2. Inspect the current package/workspace manifests.
-3. Search for all imports of the modules being moved.
-4. Verify whether the target package already has a real manifest and public entrypoint.
-5. Explain why the destination layer is better than the current one.
-
-If those checks are not done, the refactor is not ready.
-
-## Anti-Patterns
-
-Avoid these common mistakes:
-
-- Copying `rine` abstractions into `rin` without a product need.
-- Moving files into `packages/` while still importing app internals from them.
-- Creating `core` modules that actually contain product-specific assembly.
-- Mixing sensitive server-only configuration logic with client-safe config views.
-- Leaving half-migrated directories that look shared but are not buildable or imported anywhere.
-
-## Testing
-
-The project has comprehensive test coverage for both client and server:
-
-### Client Tests (Vitest)
-- **Location**: `client/src/**/__tests__/*.test.ts`
-- **Runner**: Vitest with jsdom environment
-- **Commands**:
-  ```bash
-  cd client && bun run test          # Run tests once
-  cd client && bun run test:watch    # Watch mode
-  cd client && bun run test:coverage # With coverage report
-  ```
-
-### Server Tests (Bun)
-- **Location**: `server/src/**/__tests__/*.test.ts`, `server/tests/`
-- **Runner**: Bun's native test runner (`bun:test`)
-- **Commands**:
-  ```bash
-  cd server && bun run test          # Run tests once
-  cd server && bun run test:coverage # With coverage report
-  ```
-
-### Test Structure
-- Unit tests for services, utilities, and core functionality
-- Integration tests for API endpoints
-- Security tests for mock isolation
-- Fixtures and mocks in `server/tests/fixtures/`
-
-## Code Style Guidelines
-
-### TypeScript
-
-- **Target**: ESNext with ESNext modules
-- **Strict mode**: Enabled
-- **Module resolution**: `bundler` mode
-- **JSX**: `react-jsx` transform
-- Allow importing `.ts` extensions directly
-- Skip lib check for faster builds
-- Unused locals/parameters: NOT enforced (set to false in server, true in client)
-
-### Imports
-
-```typescript
-// External imports first (alphabetical)
-import { eq, and } from "drizzle-orm";
-import React from 'react';
-
-// Internal imports (alphabetical)
-import { Router } from "../core/router";
-import { feeds } from "../db/schema";
-```
-
-### Naming Conventions
-
-- **Files**: kebab-case (e.g., `feed_card.tsx`, `ai-config.ts`)
-- **Components**: PascalCase (e.g., `FeedCard`, `ErrorBoundary`)
-- **Functions**: camelCase (e.g., `FeedService`, `createClient`)
-- **Types/Interfaces**: PascalCase (e.g., `ServiceLoader`, `Context`)
-- **Constants**: UPPER_SNAKE_CASE for true constants
-- **Database tables**: snake_case in schema
-
-### React Components
-
-- Use functional components with hooks
-- Props interface defined inline or as separate type
-- Use `useMemo` for expensive computations
-- Use `useTranslation()` hook for i18n
-- Error boundaries wrap the app
-
-### Server (Cloudflare Workers)
-
-- Service pattern: Each feature is a service function that takes a `Router`
-- Lazy loading for heavy dependencies (WordPress import modules)
-- Database via Drizzle ORM with D1
-- Caching via custom CacheImpl utility
-
-### Commit Messages
-
-Must follow conventional commits format:
-```
-feat: add new feature
-chore: update dependencies
-fix: resolve bug
-docs: update documentation
-ci: update CI configuration
-style: formatting changes
-test: add tests
-pref: performance improvements
-```
-
-Setup the commit hook:
-```bash
-ln -s ../../cli/templates/git-commit-msg.sh .git/hooks/commit-msg
-```
-
-### Error Handling
-
-- Server: Return appropriate HTTP status codes via `set.status`
-- Client: Use error boundaries (`GlobalErrorBoundary`)
-- TypeScript strict null checks enabled
-
-### Project Structure
-
-```
-/home/xeu/projects/rin/
-├── client/          # React + Vite frontend
-│   ├── src/
-│   │   ├── components/   # React components
-│   │   ├── page/        # Page components
-│   │   ├── api/         # API client
-│   │   └── utils/       # Utilities
-├── server/          # Cloudflare Workers backend
-│   ├── src/
-│   │   ├── services/    # API route handlers
-│   │   ├── db/         # Database schema
-│   │   ├── core/       # Router and types
-│   │   └── utils/      # Utilities
-├── packages/        # Shared packages
-│   └── api/         # @rin/api - Shared API types
-├── cli/             # Rin CLI tool
-│   └── bin/
-│       └── rin.ts   # CLI entry point
-├── docs/            # Rspress documentation
-├── cli/             # Rin CLI entrypoints, commands, tasks, templates
-└── scripts/         # Compatibility wrappers around CLI tasks
-```
-
-### Key Technologies
-
-- **Client**: React 18, Vite, TailwindCSS, Wouter (routing), i18next, Vitest
-- **Server**: Hono-like router, Drizzle ORM, Cloudflare Workers/D1, bun:test
-- **Shared Types**: @rin/api package for type-safe API communication
-- **Package Manager**: Bun
-- **Build**: Turbo for monorepo orchestration
-- **Testing**: Vitest (client), Bun native test runner (server)
+# AGENTS.md — Rin
+
+Edge blogging platform: Cloudflare Workers + D1, Workers-native micro-frameworks (Sync Micro-JSX, Micro-Fetch Router, Micro-DB, Micro-Validator), Vue 3 Admin SPA, Vite 8.
+
+## Commands
+
+`bun run`: `dev` (Worker), `dev:admin`, `build` (syncs plugins + admin + web), `check`, `lint`, `lint:fix`, `test`, `db:migrate:local`, `deploy`, `blog:version`, `blog:verify`.
+
+## Branch & Release Train
+
+- **Branches**:
+  - `main`: sole integration & release branch (**source-only `dev`**; never publishes a `dev` tag to npm). Features and bugfixes land directly on `main` (kept CI-green and verified on the live demo site).
+  - `legacy`: archived Rin v0 branch, frozen at `v0.3.2` (includes `rin-export-v2` `.zip` export for migration to v1).
+- **Direct-from-`main` releases & Adaptive Patch Train**: trigger `.github/workflows/release.yml` (`workflow_dispatch` on `main`, input `version=X.Y.Z`) to lock SDK, verify, tag `vX.Y.Z`, advance `main` to `X.Y.(Z+1)-dev`, and automatically chain `publish-blog.yml` via `gh workflow run` (no `RELEASE_BOT_TOKEN` required; skipped if `RELEASE_BOT_TOKEN` is set so the tag push triggers `publish-blog.yml`). `.github/workflows/auto-release.yml` polls every 30 min (`15,45 * * * *`; pause with repo var `AUTO_RELEASE_ENABLED=false`) using **2h quiet debounce + 8h hard max-wait + 10m settle buffer** (overridable via `AUTO_RELEASE_QUIET_MINUTES`, `AUTO_RELEASE_MAX_WAIT_MINUTES`, `AUTO_RELEASE_SETTLE_MINUTES`), waits for `HEAD` CI green, and dispatches `release.yml` automatically (also cascades immediately on `sdk-released` dispatch or when `@openrin/cli@release` exceeds the pinned SDK). Fix issues by shipping patch releases (`X.Y.(Z+1)`).
+- **CI Auto-Links `openRin/sdk@main` (No Prior npm Publish Needed)**: All `openRin/Rin` `main`/PR workflows (`ci.yml`, `benchmark.yml`, `stress-test.yml`, `stress-frontend.yml`, `deploy-demo.yml`, `deploy-next.yml`) automatically check out `openRin/sdk@main` and run `bun run scripts/link-local-sdk.ts .rin/sdk-src`. When developing or verifying `openRin/Rin` PRs against new `openRin/sdk@main` changes, do **NOT** wait for or cut an npm release — test locally via `bun run scripts/link-local-sdk.ts ../sdk`, restore `package.json`/`bun.lock` (never commit `file:`/`link:`/`overrides`), and push directly to PR CI. Only `publish-blog.yml` and `release/*` branches install pinned `@openrin/*` from npm via `--frozen-lockfile`.
+- **npm Release Channels (2 primary + `rc`/`alpha` compat aliases)**: `release` (`latest` + `release`) and `nightly` (daily `01:30 UTC`, skips when no non-doc commits landed since the last `v*-nightly.*` tag). `scripts/lib/dist-tags.ts` enforces monotonic forward-only cascading dist-tags (`release <= rc <= alpha <= nightly`), never downgrading a newer tag. Reject any `*-dev*` tags.
+- **Official User Installation**: `openRin/rin-template` is the **sole official user installation/deployment method**; cloning and building `openRin/Rin` `main` is strictly for contributors.
+
+## Issue & PR Fix Protocol
+
+- Keep fixes tightly scoped to the issue without unrelated refactors; add/update regression tests when behavior changes.
+- Verify locally (`bun run build && bun run check && bun run lint && bun run test`) and record concise verification evidence in the PR.
+- Link issues with `Fixes #N` / `Closes #N` / `Resolves #N` in PRs/commits so GitHub closes them natively on PR merge and `notify-released-issues.yml` silently applies the `released` label on stable `vX.Y.Z` release tags.
+- Cherry-pick qualifying fixes to active `release/*` branches when applicable; leave concise `en_US` status comments on issues when needed. `notify-released-issues.yml` runs silently on stable `vX.Y.Z` tags only (adding `released` and removing `fixed-in-*`), posting zero comments and making zero `PATCH` close calls to avoid email notification storms.
+
+## Acyclic DAG (strictly downward `@openrin/*`)
+
+1. `contracts`, `jsx`, `i18n`, `markdown`, `db`, `ui` (Vue 3 + `./ssr` + `./dom`), `plugin-kernel` — app-agnostic foundation packages published in `openRin/sdk`.
+2. `edge-core` — Zero-business-logic Cloudflare empty-shell kernel (`drivers`, `static`, `live`, `resources`, `worker`); depends only on `contracts` and `plugin-kernel`.
+3. `core`, `theme-sdk`, `admin-runtime`, `admin-ui`, `blog-core` — `core`/`theme-sdk`/`admin-runtime`/`admin-ui` live in `openRin/sdk`; `packages/blog-core` holds Rin's blog-specific D1 fast-readers, FTS/tag helpers, and `@openrin/db` `DbTables` augmentation.
+4. `theme-classic`, `server` — themes only import `jsx`, `ui/ssr`, `ui/dom`, `theme-sdk`, `i18n`, `contracts` (never D1/`cloudflare:workers`); `RinTheme` must export `Layout: (props: ThemeLayoutProps) => SsrNode`. `@openrin/server` is a pure empty-shell API/runtime kernel from `openRin/sdk`.
+5. `plugins/*` + `@openrin/plugin-*` (`openRin/sdk`) — 7 generic platform plugins (`admin-console`, `auth`, `renderer-jsx`, `themes`, `notifications`, `modules`, `mcp`) live in `@openrin/plugin-*` (`openRin/sdk`), `@openrin/theme-classic` lives in `packages/theme-classic`, and 14 built-in blog plugins (`entries`, `media`, `tags`, `categories`, `revisions`, `comments`, `search`, `moments`, `friends`, `analytics`, `analytics-insights`, `ai-summary`, `importer`, `r2-mirror`) live in `plugins/*` with `rin.plugin.json` (`manifestVersion: 2`); `openRin/plugin-oauth-oidc`, `openRin/plugin-turnstile`, and `openRin/plugin-db-migrator` are standalone official plugins installed via `RIN_PLUGINS`; 5 locked core plugins (`admin-console`, `auth`, `entries`, `renderer-jsx`, `modules`), configured via `rin.config.ts` and `@openrin/cli` (`openrin sync|build|dev|start|deploy`, where `openrin start` provides the Bun + SQLite self-hosted runtime).
+6. `@openrin/web-host` & `@openrin/admin-app` (`openRin/sdk`) — zero-`apps/` dynamic runtime shells generated into `.rin/generated/*` by `@openrin/cli`: `worker-hooks.ts` wires Rin's `queryParamCacheRoutes`, `metaExtraRoutes`, and `r2-mirror` hooks into `@openrin/web-host`.
+
+## Rules
+
+- **Files**: Target <300 lines/file. No `.mjs` (`.ts`/`.js` only).
+- **Frameworks**: Vue 3 (`<script setup lang="ts">`, typed `defineProps`/`defineEmits`) in `@openrin/ui`, `@openrin/admin-app` (`openRin/sdk`), and admin plugins (native `<textarea>` Markdown editor). Island scripts (`plugins/*/src/island*.ts`) are zero-Vue vanilla TS. Never add React.
+- **Styling & Theme Boundaries**: Pure `.less` consuming global `var(--rin-*)` CSS custom properties directly — **never** write bare `@import "@openrin/ui/styles/*.less"` in plugins/themes; no Tailwind. Themes customize comment UI via `--rin-comment-*` CSS custom properties and construct pagination links with `buildPaginationHref` from `@openrin/theme-sdk`. `openrin check-styles` (part of `bun run lint`) bans left accent borders (`border-left*` / `border-inline-start*` / `box-shadow: inset <non-zero-x> 0 ...`), permitting only explicitly annotated `/* allow-left-border: <reason> */` non-rounded structural lines (and unconditionally rejecting non-zero left `border-radius` + left border). It also bans `outline` / `outline-offset` / `ring-offset-*` / hard `inset` focus rings on `input` / `textarea` / `select` controls (use `border-color` shift or `border-color` + soft outer `box-shadow: 0 0 0 3px ...` glow with `outline: none`).
+- **Plugin-Local i18n**: Keep plugin translations inside each plugin's `src/i18n/` and register Admin dictionaries via `admin.addLocaleLoader(...)` (and server error strings in `src/server.ts`) rather than coupling plugin keys into `@openrin/i18n` or `@openrin/blog-core`.
+- **Static Guardrails (`openrin check-guards`)**: Run in `bun run lint`; enforces zero `waitUntil()`, zero Node-only/SQLite imports in Worker code, typed `@openrin/server/cache-scope` helpers, zero island `innerHTML`/`outerHTML`/`insertAdjacentHTML`, zero `name="password"`, zero `sanitizeRenderedHtml(...svg...)`, zero unexplained empty `catch {}`, zero dummy `{}` rate-limit env, zero bare `@openrin/ui/styles/*.less` / Tailwind imports, and zero `.mjs` files. Suppressible rules require `// allow-guard:<rule>: <reason>`.
+- **Cache Scope Helpers**: Use typed helpers from `@openrin/server/cache-scope` (`cacheScopeMiddleware`, `setCacheScope`, `resourceCacheScope`, `getCacheScope`, `isStaticSyncDeferred`, `skipD1Bookmark`) instead of hardcoding raw `X-Rin-Cache-Scope` / `X-Rin-Mirror-Deferred` header strings.
+- **UI & Forms**: Use `@openrin/jsx` + `@openrin/ui/ssr` (SSR) and `@openrin/ui` `Rin*` (Vue) layout/UI primitives instead of raw flex/grid `<div>`s, and `RinSelect`/`RinCheckbox`/`RinFileUpload` over native inputs.
+- **Badge & Status Indicator Rule**: Max 1 primary badge per row; omit redundant badges for default/normal states (exception-only). Use borderless `RinBadge variant="dot"` for list/table statuses, `variant="counter"` (hidden at `0`, cap `99+`) for counts, and plain muted text / `tabular-nums` / `<RinCode>` for versions, sizes, HTTP codes, token prefixes, KPI metrics, diff counts, and multi-value metadata lists. Never make `RinBadge` clickable.
+- **Dynamic-Height List First-Screen Rule**: On pages with dynamically growing lists, tables, or card feeds, avoid large height blocks above them and **never place other feature sections or guide cards below them** (footer excluded), ensuring ample above-the-fold list height; disclose helper notes or setup guides via a top-toolbar button + Popover/Dialog, or move them into a separate tab. Every list view (Admin and public) must support pagination (use `<AdminPagination>` from `@openrin/admin-ui` in Admin).
+- **Feedback & Modals**: Zero-CLS `toast` (`RinToaster`) over inline alerts; `RinDialog`/`RinPopover` over toggled inline form blocks.
+- **Icons**: No hand-written `<svg>`. Use `lucide-vue-next` (`:size="N"`, not `width`/`height`) in Vue; `<Icon icon={...} />` (`@openrin/ui/ssr` + `lucide`) in SSR.
+- **Routing**: Declarative via `@openrin/web-host` (`worker-hooks.ts`, `ssr/page-registry.tsx`) and `app.lazy(...)` in `@openrin/server`.
+- **Types & Data**: `strict: true`, avoid `any`. Validate inputs with `@openrin/contracts` (`v`/`validateJson`); query D1 via `@openrin/db` helpers (`sql`, `findOne`, `findMany`, `insertRow`, `updateRow`, `deleteRow`).
+- **Workers & Free Tier**: Worker + D1 (`DB`) + Queue (`TASK_QUEUE`, `max_batch_size: 1`) are required (`waitUntil` is banned in production code; heavy tasks run asynchronously in Queue). Never require KV/Images/R2 (auto-detect R2 via `resolveR2Bucket`; support signed R2/S3 uploads). Keep `worker-hooks.ts` and `@openrin/web-host` ultra-light for PoP cache hits and R2 Write-Through Mirror. Use Workers-native APIs (`HTMLRewriter`, `CompressionStream("deflate-raw")`, `node:crypto` `scrypt`/`timingSafeEqual`, `node:buffer`); no Node-only `node:fs`/`node:child_process`/native addons in Worker code (`packages/blog-core`, `plugins/*/src`, `worker-hooks.ts`; `bun:sqlite` only in tests). `@openrin/cli` defaults new D1 databases to `"apac"` (`D1_LOCATION` / `DB_LOCATION` override).
+- **HTML vs. SVG Safety (Strict Separation)**:
+  - All stored/rendered user/editor **HTML** must pass `sanitizeRenderedHtml` (`@openrin/markdown/edge` via native `HTMLRewriter`).
+  - All **SVG** inputs/slots (uploaded SVGs, custom icons, badges, nav/theme SVGs) **MUST** pass **`sanitizeSvg`** (`@openrin/markdown/edge`) — **NEVER** pass SVG through `sanitizeRenderedHtml` and **NEVER** write ad-hoc regex SVG cleaners. Inside SVG `<style>` blocks and inline `style` attributes, always decode CSS backslash escapes (`\hex` / `\.`) before filtering dangerous constructs (`url(`, `@import`, `expression(`, `javascript:`, `behavior`, `-moz-binding`).
+- **No Cover Image Inside Entry Pages**: Cover images are exclusively for list/feed cards and OpenGraph/Twitter meta (`og:image`). NEVER render cover images inside article detail pages or reintroduce `showCoverInEntry`.
+- **Edge Cache, Security & D1 Pitfalls**:
+  - Every public `POST` mutation that does NOT modify public SSR pages (e.g. `/entries/:slug/unlock`, `/analytics`) MUST call `setCacheScope(c, "none")` + `skipD1Bookmark(c)`.
+  - Never put `name="password"` on JS-hydrated unlock inputs (prevents pre-hydration GET `?password=...` leaks); bind `submit` listeners synchronously before any `await`.
+  - D1 binds JS numbers as `REAL` — always wrap SQL integer division in `CAST(... AS INTEGER)`.
+  - Never use `:where(.class)` for layout rules that must override `reset.less` (`ul, ol { padding: 0 }` has `(0,0,1)` > `(0,0,0)`).
+  - Keep every in-memory `Map`/rate-limiter/cache strictly bounded with TTL/LRU eviction, and `scrypt` within Workers Free Tier 10 ms CPU (`N=1024, r=8, p=1`).
+  - Outbound user-URL fetches (webhooks, feed fetchers, remote imports) MUST check `isBlockedRemoteHost` on the initial URL and every redirect hop (`redirect: "manual"`), with `AbortSignal.timeout(...)` and streaming byte caps.
+  - Binary upload endpoints (e.g. `PUT /signed-put/:token`) MUST verify actual payload byte size (never trust `Content-Length` alone) and validate file magic bytes for non-SVG images.
+  - Importers (archive, comments, friends) MUST sanitize all imported URLs to safe `http:`/`https:` (or relative) protocols before storing.
+  - Rate limiters MUST always receive the real `c.env` binding — never pass `{}` as a dummy env.
+  - Auth/PAT caches (e.g. `mcpAuthCacheByDb`) MUST be invalidated synchronously on PAT revocation or user disable/ban/role-change/delete.
+- **Docs Sync (Mandatory)**: Whenever architecture, built-in/official plugins, Worker handlers/bindings, env vars, plugin SDK APIs, or user-facing features change, MUST update the bilingual docs in `docs/zh_CN/` and `docs/en_US/` (and `../docs/ssg.config.ts` if sidebar items change) in the same task without waiting to be asked. Every page's `# H1` MUST exactly match its sidebar title in `ssg.config.ts`. **All plugins must include screenshots in docs**: every built-in (`docs/{zh_CN,en_US}/catalog/*.md`) and official ecosystem plugin doc MUST include real 2K screenshots (`2880x1800`, captured at `1440x900 @ 2x`), processed via `../docs/scripts/optimize-screenshots.ts` and referenced as `/screenshots/<name>.webp` in both `zh_CN` and `en_US`. In user-facing guides (`guide/*`, especially `user-handbook.md`), outline headings (`##`/`###`) MUST stay short and human-readable—do NOT append plugin IDs, internal keys, URLs, or unnecessary English jargon unless strictly necessary.
+- **Commits**: Conventional (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`).

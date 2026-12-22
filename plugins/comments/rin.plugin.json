@@ -1,0 +1,47 @@
+{
+  "manifestVersion": 2,
+  "id": "comments",
+  "kind": "plugin",
+  "name": "Comments",
+  "version": "1.2.4-dev",
+  "author": "Rin",
+  "description": "Guest and member discussions with moderation and notifications",
+  "i18n": {
+    "zh-CN": {
+      "name": "评论系统",
+      "description": "访客与成员评论讨论、审核管理与通知提醒"
+    },
+    "zh-TW": {
+      "name": "評論系統",
+      "description": "訪客與成員評論討論、審核管理與通知提醒"
+    },
+    "ja": {
+      "name": "コメント",
+      "description": "ゲスト・会員コメント、承認モデレーションと通知"
+    }
+  },
+  "defaultEnabled": true,
+  "affectsPublicSite": true,
+  "usesProseEnhancer": true,
+  "server": "./src/server.ts",
+  "ssr": "./src/ssr.tsx",
+  "admin": "./src/admin.ts",
+  "styles": "./src/styles.less",
+  "migrations": "./src/migrations.ts",
+  "islands": {
+    "Comments": "./src/island.ts"
+  },
+  "serverCapabilities": {
+    "routes": ["/v1/comments", "/v1/admin/comments"],
+    "publicReadRoutes": ["/v1/comments"],
+    "events": [
+      "analytics:overview-batch",
+      "admin:settings-sections",
+      "media:collect-live-refs",
+      "media:rewrite-urls"
+    ],
+    "services": ["mcp", "notifier"],
+    "requiresServices": ["turnstile"],
+    "bindings": ["rateLimiter"]
+  }
+}

@@ -1,0 +1,52 @@
+import { defineAdminPlugin } from "@openrin/plugin-kernel/admin";
+import { defineAsyncComponent } from "vue";
+import { loadMirrorStatus } from "./admin/use-mirror-sync.ts";
+import { loadR2MirrorAdminLocale } from "./i18n/admin-async.ts";
+
+const SiteMirrorSettingsSection = defineAsyncComponent(
+  () => import("./admin/SiteMirrorSettingsSection.vue"),
+);
+const MirrorCachePanel = defineAsyncComponent(() => import("./admin/MirrorCachePanel.vue"));
+
+export const r2MirrorAdminPlugin = defineAdminPlugin({
+  id: "r2-mirror",
+  inject: ["admin"],
+  apply(ctx) {
+    const admin = ctx.require("admin");
+    ctx.onDispose(admin.addLocaleLoader(loadR2MirrorAdminLocale));
+    ctx.onDispose(
+      admin.addSlot("settings:sections", {
+        id: "site-mirror",
+        component: SiteMirrorSettingsSection,
+        order: 5,
+        titleKey: "adminSettings.mirrorSection",
+        group: "performance",
+        keywords: [
+          "mirror",
+          "static",
+          "cache",
+          "r2",
+          "cache-control",
+          "cdn",
+          "html",
+          "feeds",
+          "media",
+        ],
+      }),
+    );
+    ctx.onDispose(
+      admin.addSlot("tasks:cache-panel", {
+        id: "r2-mirror-panel",
+        component: MirrorCachePanel,
+        order: 10,
+      }),
+    );
+    ctx.on("admin:refresh-notices", async ({ isAdmin, force }) => {
+      if (isAdmin) {
+        await loadMirrorStatus(force);
+      }
+    });
+  },
+});
+
+export default r2MirrorAdminPlugin;

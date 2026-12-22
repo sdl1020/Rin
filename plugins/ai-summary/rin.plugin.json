@@ -1,0 +1,36 @@
+{
+  "manifestVersion": 2,
+  "id": "ai-summary",
+  "kind": "plugin",
+  "name": "AI Summary",
+  "description": "OpenAI-compatible entry summaries and translation via Cloudflare Queue",
+  "i18n": {
+    "zh-CN": {
+      "name": "AI 摘要",
+      "description": "基于 Workers AI 或兼容接口自动生成文章摘要"
+    },
+    "zh-TW": {
+      "name": "AI 摘要",
+      "description": "基於 Workers AI 或相容介面自動產生文章摘要"
+    },
+    "ja": {
+      "name": "AI 要約",
+      "description": "Workers AI や OpenAI 互換 API による記事要約・翻訳"
+    }
+  },
+  "version": "1.2.4-dev",
+  "author": "Rin",
+  "defaultEnabled": false,
+  "affectsPublicSite": true,
+  "server": "./src/server.ts",
+  "ssr": "./src/ssr.tsx",
+  "styles": "./src/styles.less",
+  "admin": "./src/admin.ts",
+  "configSchema": "./src/config.ts",
+  "serverCapabilities": {
+    "routes": ["/v1/admin/entries"],
+    "events": ["entry:after-publish", "ai-summary:generate"],
+    "services": ["queue"],
+    "bindings": ["ai"]
+  }
+}

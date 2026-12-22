@@ -1,0 +1,49 @@
+{
+  "manifestVersion": 2,
+  "id": "entries",
+  "kind": "plugin",
+  "name": "Entries & Pages",
+  "version": "1.2.4-dev",
+  "author": "Rin",
+  "description": "Multilingual posts, pages, and AI entry translation",
+  "i18n": {
+    "zh-CN": {
+      "name": "文章与页面",
+      "description": "多语言文章、独立页面管理与 AI 内容翻译"
+    },
+    "zh-TW": {
+      "name": "文章與頁面",
+      "description": "多語系文章、獨立頁面管理與 AI 內容翻譯"
+    },
+    "ja": {
+      "name": "記事とページ",
+      "description": "多言語記事・固定ページ管理と AI 翻訳"
+    }
+  },
+  "defaultEnabled": true,
+  "locked": true,
+  "affectsPublicSite": true,
+  "usesProseEnhancer": true,
+  "server": "./src/server.ts",
+  "migrations": "./src/migrations.ts",
+  "ssr": "./src/ssr.tsx",
+  "admin": "./src/admin.ts",
+  "styles": "./src/styles.less",
+  "islands": {
+    "EntryAdminActions": "./src/island-admin-actions.ts",
+    "entry-unlock": "./src/island-unlock.ts"
+  },
+  "serverCapabilities": {
+    "routes": ["/v1/entries", "/v1/admin/entries", "/v1/admin/ai"],
+    "publicReadRoutes": ["/v1/entries"],
+    "events": [
+      "admin:settings-sections",
+      "entry:after-publish",
+      "user:before-delete",
+      "media:collect-live-refs",
+      "media:rewrite-urls"
+    ],
+    "services": ["queue", "mcp", "notifier"],
+    "bindings": ["ai"]
+  }
+}
